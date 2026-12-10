@@ -1,0 +1,58 @@
+# ---------------------------------------------------------------- Dependencias y compilación
+node_modules/
+.next/
+out/
+build/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+.vercel/
+
+# ---------------------------------------------------------------- Credenciales y datos sensibles
+# Conexión a Supabase y cualquier otra llave: nunca se suben (solo la plantilla .env.example)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+credenciales*
+credentials*
+secrets*
+service-account*.json
+
+# Datos iniciales con las contraseñas de los usuarios: se entregan por separado al responsable
+database/02_seed.sql
+database/*seed*.local.sql
+database/privado/
+
+# Respaldos y exportaciones de la base de datos (pueden traer datos reales)
+*.dump
+*.backup
+*.bak
+*.sql.gz
+respaldos/
+backups/
+exportaciones/
+
+# ---------------------------------------------------------------- Trabajo interno
+# Documentos del negocio: MOF, checklists, fotos del cuaderno, capturas de otros sistemas
+doc/
+docs-internos/
+# Notas e indicaciones de trabajo y configuración del asistente
+INDICACIONES.md
+CLAUDE.md
+AGENTS.md
+.claude/
+# Registros locales (consultas a la base de datos con identificadores reales)
+*.log
+logs/
+
+# ---------------------------------------------------------------- Editor y sistema
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini

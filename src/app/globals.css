@@ -1,0 +1,102 @@
+@import 'tailwindcss';
+
+/* Paleta «Secoya» (inspirada en Oracle Redwood; elegida por el responsable, 2026-12-09).
+     Grafito #312D2A (barra lateral) · Petróleo #2C5967 (acción) · Piedra #F5F4F2 (fondo) · Arena #DCD8D3 (bordes) · Tinta #161513 (texto)
+   Neutros cálidos, un solo color de acción (petróleo) y bordes en lugar de sombras: densidad de ERP.
+   Los tokens conservan su nombre (brand-*, void, snow…) y cambian de valor: todo el sistema los toma. */
+@theme {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  /* acción: petróleo */
+  --color-brand-50: #e9f1f2;
+  --color-brand-400: #3a7f8c;
+  --color-brand-500: #2c5967;
+  --color-brand-600: #234a56;
+  --color-brand-700: #1b3c46;
+  --color-brand-texto: #2c5967;   /* 7.6:1 sobre blanco; en la barra oscura se aclara */
+
+  --color-void: #312d2a;        /* grafito: barra lateral y cabecera del login */
+  --color-gluon: #3a3532;
+  --color-slate: #4a4541;
+  --color-dusty: #8f8781;
+  --color-snow: #fcfbfa;
+
+  --color-bg: #f5f4f2;          /* piedra: fondo del área principal */
+  --color-side: #312d2a;
+  --color-card: #fcfbfa;        /* paneles */
+  --color-card-2: #f0ede9;      /* encabezados de tabla, hover, insignias neutras */
+  --color-line: #e4e0db;
+  --color-line-strong: #d3cdc6;
+
+  --color-ink: #161513;
+  --color-muted: #5c5650;       /* 6.9:1 */
+  --color-subtle: #6b645e;      /* 5.5:1 */
+
+  --color-ok: #2e7d32;
+  --color-warn: #9a5b00;
+  --color-bad: #b3261e;
+  --color-info: #2f5d8a;
+
+  --radius-card: 6px;
+  --shadow-card: 0 1px 1px rgb(49 45 42 / 0.04);
+}
+
+@layer base {
+  html { color-scheme: light; }
+  body { @apply bg-bg text-ink antialiased; }
+  ::selection { background: rgb(44 89 103 / 0.22); color: var(--color-ink); }
+  ::placeholder { color: var(--color-subtle); }
+  :focus-visible { outline: 2px solid var(--color-brand-500); outline-offset: 2px; }
+  input, textarea { caret-color: var(--color-brand-500); }
+  html { scrollbar-color: var(--color-line-strong) transparent; }
+  a { text-underline-offset: 3px; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+  }
+}
+
+@utility tabular { font-variant-numeric: tabular-nums; }
+@utility btn {
+  @apply inline-flex h-9 items-center justify-center gap-2 rounded-[5px] px-3.5 text-[13.5px] font-semibold whitespace-nowrap
+         transition-[background-color,border-color,color,box-shadow] duration-150
+         disabled:cursor-not-allowed disabled:opacity-60;
+}
+
+@layer components {
+  .card { @apply rounded-[var(--radius-card)] border border-line bg-card shadow-[var(--shadow-card)]; }
+  .field {
+    @apply h-9 w-full rounded-[5px] border border-line-strong bg-white px-3 text-[13.5px] text-ink
+           transition-colors hover:border-dusty
+           focus:border-brand-500 focus:outline-none focus:ring-[3px] focus:ring-brand-500/20
+           disabled:opacity-60;
+  }
+  textarea.field { @apply h-auto py-2; }
+  .label { @apply mb-1.5 block text-[13px] font-medium text-ink; }
+  .ayuda { @apply mt-1 text-[12px] text-subtle; }
+  .label-login { @apply mb-1.5 flex items-center gap-1.5 text-[13px] font-medium text-ink; }
+
+  /* Zona oscura (barra lateral, cabecera del login): los mismos componentes con la paleta oscura */
+  .zona-oscura {
+    --color-card: #3a3532;
+    --color-card-2: #47423e;
+    --color-line: #433e3a;
+    --color-line-strong: #57514c;
+    --color-ink: #fcfbfa;
+    --color-muted: #cdc6be;
+    --color-subtle: #a89f97;      /* 5.2:1 sobre grafito */
+    --color-brand-texto: #8cc3cf;
+    color: var(--color-ink);
+    color-scheme: dark;
+  }
+
+  /* Botón principal: petróleo sólido, sin brillo */
+  .btn-primary { @apply btn bg-brand-500 text-white hover:bg-brand-600 active:bg-brand-700; }
+  .btn-ghost { @apply btn border border-line-strong bg-white text-ink hover:border-dusty hover:bg-card-2; }
+  .badge { @apply inline-flex items-center gap-1 rounded-[4px] px-1.5 py-0.5 text-xs font-medium; }
+  .th { @apply h-10 px-4 text-left text-[12px] font-medium whitespace-nowrap text-muted; }
+  .td { @apply px-4 py-3 text-[13.5px]; }
+  .tabla { @apply w-full border-collapse; }
+  .tabla thead { @apply border-b border-line bg-card-2/70; }
+  .tabla tbody tr { @apply border-b border-line transition-colors duration-100 last:border-0 hover:bg-card-2/40; }
+}
