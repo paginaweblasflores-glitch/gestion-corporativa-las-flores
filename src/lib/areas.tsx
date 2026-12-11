@@ -1,7 +1,7 @@
 import { createElement } from 'react'
 import {
   Briefcase, CalendarClock, ClipboardList, CalendarDays, Calculator, ChefHat, ClipboardCheck, FileText, Folder, Gauge, LayoutGrid, Landmark, ListChecks, Megaphone,
-  MonitorCog, ShieldCheck, ShoppingBag, Truck, Users, type LucideIcon,
+  MonitorCog, Shirt, ShieldCheck, ShoppingBag, Truck, Users, type LucideIcon,
 } from 'lucide-react'
 
 /** Ícono de cada área (org_area.icono guarda el nombre). */
@@ -39,6 +39,7 @@ const SECCIONES_PROPIAS: Record<string, Seccion[]> = {
   inocuidad: [
     { slug: 'inspeccion', nombre: 'Inspección semanal', permiso: 'registros.ver', icono: ClipboardCheck },
     { slug: 'vencimientos', nombre: 'Vencimientos', permiso: 'cronograma.ver', icono: CalendarClock },
+    { slug: 'uniformes', nombre: 'Uniformes', permiso: 'cronograma.ver', icono: Shirt },
     { slug: 'kpis', nombre: 'Para el KPI', permiso: 'registros.ver', icono: ClipboardList },
   ],
 }
