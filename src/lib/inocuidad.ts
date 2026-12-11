@@ -12,8 +12,23 @@ export type Marca = (typeof MARCAS)[number]
 export const MARCA_TEXTO: Record<Marca, string> = { C: 'Conforme', NC: 'No conforme', NA: 'No aplica', NV: 'No verificado' }
 
 export type Punto = { numero: number; seccion: 'general' | 'especifico'; texto: string; plan: 'BPM' | 'PHS' | 'SEG' }
-export type Respuesta = Partial<Record<Zona, Marca>> & { obs?: string }
+/** Marca de cada área y su observación propia (obs_zona). «obs» es la observación única de las primeras hojas. */
+export type Respuesta = Partial<Record<Zona, Marca>> & { obs_zona?: Partial<Record<Zona, string>>; obs?: string }
 export type Respuestas = Record<string, Respuesta>
+
+/** Observación de un punto en un área. */
+export const obsDe = (r: Respuesta | undefined, z: Zona) => r?.obs_zona?.[z] ?? ''
+
+/**
+ * Observaciones de un punto con el nombre de su área («Cocina: … · Karaoke: …»), para la hoja impresa y el KPI.
+ * Con una sola área pedida devuelve el texto solo.
+ */
+export function obsTexto(r: Respuesta | undefined, zonas?: readonly Zona[]) {
+  const partes = ZONAS.filter((z) => !zonas || zonas.includes(z.clave))
+    .map((z) => ({ zona: z.nombre.split(' ')[0], texto: obsDe(r, z.clave).trim() })).filter((x) => x.texto)
+  if (zonas?.length === 1) return partes[0]?.texto ?? ''
+  return [partes.map((x) => `${x.zona}: ${x.texto}`).join(' · '), r?.obs?.trim() ?? ''].filter(Boolean).join(' · ')
+}
 
 export const ESTADOS_HALLAZGO = [
   { valor: 'pendiente', texto: 'Pendiente' },

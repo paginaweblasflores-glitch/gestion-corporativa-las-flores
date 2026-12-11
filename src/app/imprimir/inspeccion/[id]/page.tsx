@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation'
 import { z } from 'zod'
 import { requireArea } from '@/lib/sesion'
 import { inspeccionPorId, puntosChecklist } from '@/lib/inocuidad-datos'
-import { CONTROLES_MOF, ESTADOS_HALLAZGO, MARCAS, ZONAS, consolidar, cumplimiento, domingoDe, type Punto } from '@/lib/inocuidad'
+import { CONTROLES_MOF, ESTADOS_HALLAZGO, MARCAS, ZONAS, consolidar, cumplimiento, obsDe, domingoDe, type Punto, type Zona } from '@/lib/inocuidad'
 import { fecha } from '@/lib/utils'
 import { BarraImpresion } from './barra'
 
@@ -41,13 +41,14 @@ export default async function ImprimirInspeccion({ params }: Props) {
     </header>
   )
 
-  const tabla = (lista: Punto[]) => (
+  /** Tabla de un área: N.º, punto, la marca de esa área y su observación (como en el editor). */
+  const tabla = (lista: Punto[], zona: Zona, nombre: string) => (
     <table className="hoja-tabla">
       <thead>
         <tr>
-          <th className="w-[9mm]">N.º</th><th className="w-[104mm] text-left">Punto de verificación</th>
-          {ZONAS.map((z) => <th key={z.clave} className="w-[19mm]">{z.nombre}</th>)}
-          <th className="text-left">Observación / evidencia</th>
+          <th className="w-[9mm]">N.º</th><th className="w-[118mm] text-left">Punto de verificación</th>
+          <th className="w-[24mm]">{nombre}</th>
+          <th className="text-left">Observación / evidencia · {nombre}</th>
         </tr>
       </thead>
       <tbody>
@@ -57,14 +58,22 @@ export default async function ImprimirInspeccion({ params }: Props) {
             <tr key={p.numero}>
               <td className="text-center">{p.numero}</td>
               <td>{p.texto}</td>
-              {ZONAS.map((z) => <td key={z.clave} className={`text-center text-[11pt] font-semibold ${r[z.clave] === 'NC' ? 'text-[#b3261e]' : ''}`}>{r[z.clave] ?? ''}</td>)}
-              <td className="text-[8.5pt]">{r.obs ?? ''}</td>
+              <td className={`text-center text-[11pt] font-semibold ${r[zona] === 'NC' ? 'text-[#b3261e]' : ''}`}>{r[zona] ?? ''}</td>
+              <td className="text-[8.5pt]">{obsDe(r, zona)}{zona === 'cocina' && r.obs ? ` ${r.obs}` : ''}</td>
             </tr>
           )
         })}
       </tbody>
     </table>
   )
+
+  const datosSemana = (
+    <p className="mb-[1.5mm] text-[9.5pt]">
+      Semana: {fecha(hoja.semana_inicio)} al {fecha(domingoDe(hoja.semana_inicio))} &nbsp;|&nbsp; Fecha de inspección: {fecha(hoja.fecha_inspeccion)} &nbsp;|&nbsp;
+      Inspector: <span className={linea}>{hoja.inspector}</span>
+    </p>
+  )
+  const pagina = 'hoja-pagina mx-auto mb-6 w-[297mm] bg-white p-[10mm] shadow-md print:mb-0 print:w-auto print:p-0 print:shadow-none'
 
   return (
     <div className="min-h-dvh bg-[#e7e4e0] py-6 print:bg-white print:py-0">
@@ -80,32 +89,43 @@ export default async function ImprimirInspeccion({ params }: Props) {
       <BarraImpresion volver={`/inocuidad/inspeccion/${hoja.id}`} />
 
       <div className="font-[Arial,Helvetica,sans-serif] text-black">
-        {/* Página 1 */}
-        <section className="hoja-pagina mx-auto mb-6 w-[297mm] bg-white p-[10mm] shadow-md print:mb-0 print:w-auto print:p-0 print:shadow-none">
-          {cabecera}
-          <p className="mb-[1.5mm] text-[9.5pt]">
-            Semana: {fecha(hoja.semana_inicio)} al {fecha(domingoDe(hoja.semana_inicio))} &nbsp;|&nbsp; Fecha de inspección: {fecha(hoja.fecha_inspeccion)} &nbsp;|&nbsp;
-            Inspector: <span className={linea}>{hoja.inspector}</span>
-          </p>
-          <p className="mb-[3mm] text-[8.5pt]">
-            Marcar C = conforme, NC = no conforme, NA = no aplica, NV = no verificado. Evaluar mediante recorrido y revisión de registros de la semana. No sustituye los controles diarios.
-          </p>
-          {tabla(general)}
-        </section>
+        {/* Primero el recorrido (puntos de verificación) en las tres áreas; luego los controles específicos en las tres */}
+        {[
+          { n: 1, titulo: 'Puntos de verificación', lista: general },
+          { n: 2, titulo: 'Controles específicos y revisión documental', lista: especifico },
+        ].flatMap((tipo) => ZONAS.map((z) => {
+          const v = c.porZona[z.clave]
+          return (
+            <section key={`${tipo.n}-${z.clave}`} className={pagina}>
+              {cabecera}
+              <div className="mb-[2mm] flex items-center gap-[3mm]">
+                <p className="text-[11pt] font-bold">{tipo.n}. {tipo.titulo}</p>
+                <p className="border-[0.8pt] border-black px-[3mm] py-[0.8mm] text-[10.5pt] font-bold uppercase">Área: {z.nombre}</p>
+              </div>
+              {datosSemana}
+              {tipo.n === 1 && (
+                <p className="mb-[3mm] text-[8.5pt]">
+                  Marcar C = conforme, NC = no conforme, NA = no aplica, NV = no verificado. Evaluar mediante recorrido y revisión de registros de la semana. No sustituye los controles diarios.
+                </p>
+              )}
+              {tabla(tipo.lista, z.clave, z.nombre)}
+              {tipo.n === 2 && (
+                <>
+                  <p className="mt-[3mm] text-[9pt]">
+                    {z.nombre} en la semana (ambas inspecciones): C {v.C} · NC {v.NC} · NA {v.NA} · NV {v.NV} &nbsp;|&nbsp; Cumplimiento: <b>{cumplimiento(v)}</b>
+                  </p>
+                  <div className="mt-[4mm] flex items-end gap-[12mm] text-[9pt]">
+                    <p className="italic">Responsable entrevistado: <span className={`${linea} min-w-[70mm]`}>{hoja.responsables[z.clave]}</span></p>
+                    <p className="ml-auto w-[60mm] border-t border-black pt-[1mm] text-center text-[8.5pt]">Firma · {z.nombre}</p>
+                  </div>
+                </>
+              )}
+            </section>
+          )
+        }))}
 
-        {/* Página 2 */}
-        <section className="hoja-pagina mx-auto mb-6 w-[297mm] bg-white p-[10mm] shadow-md print:mb-0 print:w-auto print:p-0 print:shadow-none">
-          {cabecera}
-          <p className="mb-[2mm] text-[10pt] font-bold">Controles específicos y revisión documental</p>
-          {tabla(especifico)}
-          <p className="mt-[4mm] text-[9pt] italic">
-            Responsables entrevistados: Cocina <span className={linea}>{hoja.responsables.cocina}</span>&nbsp; Azafate <span className={linea}>{hoja.responsables.azafate}</span>&nbsp;
-            Karaoke <span className={linea}>{hoja.responsables.karaoke}</span>
-          </p>
-        </section>
-
-        {/* Página 3 */}
-        <section className="hoja-pagina mx-auto mb-6 w-[297mm] bg-white p-[10mm] shadow-md print:mb-0 print:w-auto print:p-0 print:shadow-none">
+        {/* Hallazgos, consolidado y firmas */}
+        <section className={pagina}>
           {cabecera}
           <p className="text-[10pt] font-bold">Hallazgos, acuerdos e indicadores</p>
           <p className="mb-[2mm] text-[8.5pt]">

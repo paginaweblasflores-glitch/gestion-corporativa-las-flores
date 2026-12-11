@@ -2,13 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import Link from 'next/link'
-import { ArrowLeft, CheckCheck, CloudCheck, CloudOff, Download, History, LoaderCircle, Plus, Save, Trash2 } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, CheckCheck, CloudCheck, CloudOff, Download, History, LoaderCircle, Plus, Save, Trash2 } from 'lucide-react'
 import { cn, fecha } from '@/lib/utils'
 import { NegocioFijo } from '@/components/campo-negocio'
 import { borrarBorrador, cuandoFue, guardarBorrador, leerBorrador } from '@/lib/borrador'
 import {
   CONTROLES_MOF, ESTADOS_CONTROL, ESTADOS_HALLAZGO, MARCAS, MARCA_TEXTO, ZONAS,
-  consolidar, cumplimiento, domingoDe, lunesDe, zonaTexto,
+  consolidar, cumplimiento, domingoDe, lunesDe, obsDe, obsTexto, zonaTexto,
   type Hallazgo, type Inspeccion, type Marca, type Punto, type Respuestas, type Zona,
 } from '@/lib/inocuidad'
 import { guardarInspeccion } from './actions'
@@ -49,7 +49,7 @@ function sincronizar(puntos: Punto[], respuestas: Respuestas, hallazgos: Hallazg
     const zonas = ZONAS.filter((z) => r[z.clave] === 'NC').map((z) => z.clave)
     const fila = lista.find((h) => h.punto_numero === p.numero)
     if (zonas.length) {
-      const texto = r.obs?.trim() || p.texto
+      const texto = obsTexto(r, zonas) || r.obs?.trim() || p.texto
       if (!fila) {
         lista.push({ id: crypto.randomUUID(), punto_numero: p.numero, zonas, zona_texto: zonaTexto(zonas, p.numero),
                      hallazgo: texto, accion: '', responsable: '', plazo: '', estado: 'pendiente' })
@@ -177,8 +177,24 @@ export function Editor({ area, base, inicial, puntos, hoy, locales, negocioFijo,
     const actual = hoja.respuestas[n] ?? {}
     cambiarRespuestas({ ...hoja.respuestas, [n]: { ...actual, [z]: actual[z] === m ? undefined : m } })
   }
-  function observar(n: number, obs: string) {
-    cambiarRespuestas({ ...hoja.respuestas, [n]: { ...(hoja.respuestas[n] ?? {}), obs } })
+  function observar(n: number, z: Zona, texto: string) {
+    const actual = hoja.respuestas[n] ?? {}
+    cambiarRespuestas({ ...hoja.respuestas, [n]: { ...actual, obs_zona: { ...actual.obs_zona, [z]: texto } } })
+  }
+
+  // Área que se está llenando y avance de cada una
+  const [zona, setZona] = useState<Zona>('cocina')
+  const inicioAreas = useRef<HTMLDivElement>(null)
+  const zonaActual = ZONAS.find((z) => z.clave === zona)!
+  const siguiente = ZONAS[ZONAS.findIndex((z) => z.clave === zona) + 1]
+  const avance = Object.fromEntries(ZONAS.map((z) => [z.clave, {
+    total: puntos.length,
+    hechas: puntos.filter((p) => hoja.respuestas[p.numero]?.[z.clave]).length,
+    nc: puntos.filter((p) => hoja.respuestas[p.numero]?.[z.clave] === 'NC').length,
+  }])) as Record<Zona, { total: number; hechas: number; nc: number }>
+  function irA(z: Zona) {
+    setZona(z)
+    inicioAreas.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
   /** Marca C en las casillas vacías de un área (lo más común); las ya marcadas no se tocan. */
   function todoConforme(z: Zona) {
@@ -275,86 +291,97 @@ export function Editor({ area, base, inicial, puntos, hoy, locales, negocioFijo,
         </div>
       </section>
 
-      {/* Leyenda y atajos */}
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-[13px] text-muted">
-          {MARCAS.map((m, i) => <span key={m}>{i > 0 && ' · '}<b className="font-semibold text-ink">{m}</b> {MARCA_TEXTO[m].toLowerCase()}</span>)}
-          <span className="text-subtle"> — toca de nuevo para borrar.</span>
-        </p>
-        {!soloLectura && (
-          <div className="flex flex-wrap gap-1.5">
-            {ZONAS.map((z) => (
-              <button key={z.clave} type="button" onClick={() => todoConforme(z.clave)}
-                      className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line-strong bg-white px-2.5 text-[12.5px] font-medium text-ink hover:border-ok hover:text-ok">
-                <CheckCheck className="size-3.5" />{z.nombre.split(' ')[0]}: C en lo vacío
+      {/* Checklist por área: Cocina, luego Azafate y luego Karaoke / barra, cada una con su observación */}
+      <div ref={inicioAreas} className="scroll-mt-20">
+        <div role="tablist" aria-label="Área" className="mb-3 grid grid-cols-3 gap-1 rounded-lg border border-line bg-card-2/60 p-1">
+          {ZONAS.map((z, i) => {
+            const v = avance[z.clave]
+            const activa = zona === z.clave
+            return (
+              <button key={z.clave} type="button" role="tab" aria-selected={activa} onClick={() => irA(z.clave)}
+                      className={cn('flex min-w-0 flex-col items-center gap-0.5 rounded-md px-2 py-2 text-center transition-colors sm:flex-row sm:justify-center sm:gap-2',
+                                    activa ? 'bg-white text-ink shadow-sm' : 'text-muted hover:text-ink')}>
+                <span className="truncate text-[13.5px] font-semibold"><span className="tabular mr-1 text-subtle">{i + 1}.</span>
+                  <span className="sm:hidden">{z.nombre.split(' ')[0]}</span><span className="hidden sm:inline">{z.nombre}</span></span>
+                <span className={cn('tabular rounded px-1.5 text-[11.5px] font-medium', v.hechas === v.total ? 'bg-ok/10 text-ok' : 'text-subtle')}>
+                  {v.hechas === v.total ? <Check className="inline size-3 align-[-1px]" /> : null} {v.hechas}/{v.total}{v.nc ? ` · ${v.nc} NC` : ''}
+                </span>
               </button>
-            ))}
+            )
+          })}
+        </div>
+
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-[13px] text-muted">
+            {MARCAS.map((m, i) => <span key={m}>{i > 0 && ' · '}<b className="font-semibold text-ink">{m}</b> {MARCA_TEXTO[m].toLowerCase()}</span>)}
+            <span className="text-subtle"> — toca de nuevo para borrar.</span>
+          </p>
+          {!soloLectura && (
+            <button type="button" onClick={() => todoConforme(zona)}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line-strong bg-white px-2.5 text-[12.5px] font-medium text-ink hover:border-ok hover:text-ok">
+              <CheckCheck className="size-3.5" />{zonaActual.nombre}: C en lo vacío
+            </button>
+          )}
+        </div>
+
+        <section className="card mb-4 grid gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] sm:items-center">
+          <p className="text-[13.5px]"><span className="font-semibold">Responsable entrevistado</span> <span className="text-muted">· {zonaActual.nombre}</span></p>
+          <input aria-label={`Responsable entrevistado de ${zonaActual.nombre}`} className="field" maxLength={120} disabled={soloLectura}
+                 value={hoja.responsables[zona] ?? ''} placeholder="Nombre"
+                 onChange={(e) => set('responsables', { ...hoja.responsables, [zona]: e.target.value })} />
+        </section>
+
+        {secciones.map((s) => (
+          <section key={s.titulo} className="card mb-5 overflow-hidden">
+            <div className="hidden border-b border-line bg-card-2/60 px-4 py-2.5 text-[12px] font-semibold tracking-[0.02em] text-muted uppercase md:grid md:grid-cols-[32px_minmax(0,1fr)_160px_minmax(220px,0.8fr)] md:gap-3">
+              <span>N.º</span><span>{s.titulo}</span><span className="text-center">{zonaActual.nombre}</span><span>Observación / evidencia · {zonaActual.nombre.split(' ')[0]}</span>
+            </div>
+            <h2 className="border-b border-line bg-card-2/60 px-4 py-2.5 text-[13px] font-semibold md:hidden">{s.titulo} · {zonaActual.nombre}</h2>
+            <ol>
+              {s.lista.map((p) => {
+                const r = hoja.respuestas[p.numero] ?? {}
+                const marca = r[zona]
+                return (
+                  <li key={p.numero} className={cn('grid gap-3 border-b border-line px-4 py-3 last:border-b-0 md:grid-cols-[32px_minmax(0,1fr)_160px_minmax(220px,0.8fr)] md:items-center',
+                                                   marca === 'NC' && 'bg-bad/[0.03]')}>
+                    <span className="tabular hidden text-[13px] font-semibold text-muted md:block">{p.numero}</span>
+                    <p className="text-[13.5px] leading-snug">
+                      <span className="tabular mr-1.5 font-semibold text-muted md:hidden">{p.numero}.</span>
+                      {p.texto}
+                      <span className="ml-1.5 rounded-[3px] bg-card-2 px-1 py-px align-[1px] text-[10.5px] font-semibold text-subtle" title="Cuenta en Registros conformes del KPI">{p.plan}</span>
+                    </p>
+                    <div role="radiogroup" aria-label={`Punto ${p.numero}, ${zonaActual.nombre}`} className="flex gap-1 md:justify-center">
+                      {MARCAS.map((m) => {
+                        const sel = marca === m
+                        return (
+                          <button key={m} type="button" role="radio" aria-checked={sel} title={MARCA_TEXTO[m]} disabled={soloLectura}
+                                  onClick={() => marcar(p.numero, zona, m)}
+                                  className={cn('h-9 w-[37px] rounded-[5px] border text-[12px] font-semibold transition-colors duration-100',
+                                                sel ? COLOR_MARCA[m] : 'border-line bg-white text-subtle hover:border-line-strong hover:text-ink')}>
+                            {m}
+                          </button>
+                        )
+                      })}
+                    </div>
+                    <textarea aria-label={`Observación del punto ${p.numero} en ${zonaActual.nombre}`} rows={1} value={obsDe(r, zona)} maxLength={600} disabled={soloLectura}
+                              placeholder={marca === 'NC' ? 'Qué se encontró (pasa a hallazgos)' : 'Observación / evidencia'}
+                              onChange={(e) => observar(p.numero, zona, e.target.value)}
+                              className="field field-sizing-content min-h-9 resize-none py-1.5 text-[13px]" />
+                  </li>
+                )
+              })}
+            </ol>
+          </section>
+        ))}
+
+        {siguiente && (
+          <div className="mb-6 flex justify-end">
+            <button type="button" onClick={() => irA(siguiente.clave)} className="btn-ghost">
+              Continuar con {siguiente.nombre}<ArrowRight className="size-4" />
+            </button>
           </div>
         )}
       </div>
-
-      {/* Checklist */}
-      {secciones.map((s) => (
-        <section key={s.titulo} className="card mb-5 overflow-hidden">
-          <div className="hidden border-b border-line bg-card-2/60 px-4 py-2.5 text-[12px] font-semibold tracking-[0.02em] text-muted uppercase xl:grid xl:gap-3 xl:grid-cols-[32px_minmax(0,1fr)_repeat(3,148px)_minmax(180px,0.7fr)]">
-            <span>N.º</span><span>{s.titulo}</span>{ZONAS.map((z) => <span key={z.clave} className="text-center">{z.nombre}</span>)}<span>Observación / evidencia</span>
-          </div>
-          <h2 className="border-b border-line bg-card-2/60 px-4 py-2.5 text-[13px] font-semibold xl:hidden">{s.titulo}</h2>
-          <ol>
-            {s.lista.map((p) => {
-              const r = hoja.respuestas[p.numero] ?? {}
-              const conNC = ZONAS.some((z) => r[z.clave] === 'NC')
-              return (
-                <li key={p.numero} className={cn('grid gap-3 border-b border-line px-4 py-3 last:border-b-0 md:grid-cols-3 xl:grid-cols-[32px_minmax(0,1fr)_repeat(3,148px)_minmax(180px,0.7fr)] xl:items-center',
-                                                 conNC && 'bg-bad/[0.03]')}>
-                  <span className="tabular hidden text-[13px] font-semibold text-muted xl:block">{p.numero}</span>
-                  <p className="text-[13.5px] leading-snug md:col-span-3 xl:col-span-1">
-                    <span className="tabular mr-1.5 font-semibold text-muted xl:hidden">{p.numero}.</span>
-                    {p.texto}
-                    <span className="ml-1.5 rounded-[3px] bg-card-2 px-1 py-px align-[1px] text-[10.5px] font-semibold text-subtle" title="Cuenta en Registros conformes del KPI">{p.plan}</span>
-                  </p>
-                  {ZONAS.map((z) => (
-                    <div key={z.clave} className="flex items-center justify-between gap-3 md:flex-col md:items-start md:gap-1 xl:flex-row xl:items-center xl:justify-center">
-                      <span className="text-[12.5px] text-muted xl:hidden">{z.nombre}</span>
-                      <div role="radiogroup" aria-label={`Punto ${p.numero}, ${z.nombre}`} className="flex gap-1">
-                        {MARCAS.map((m) => {
-                          const sel = r[z.clave] === m
-                          return (
-                            <button key={m} type="button" role="radio" aria-checked={sel} title={MARCA_TEXTO[m]} disabled={soloLectura}
-                                    onClick={() => marcar(p.numero, z.clave, m)}
-                                    className={cn('h-8 w-[34px] rounded-[5px] border text-[12px] font-semibold transition-colors duration-100',
-                                                  sel ? COLOR_MARCA[m] : 'border-line bg-white text-subtle hover:border-line-strong hover:text-ink')}>
-                              {m}
-                            </button>
-                          )
-                        })}
-                      </div>
-                    </div>
-                  ))}
-                  <textarea aria-label={`Observación del punto ${p.numero}`} rows={1} value={r.obs ?? ''} maxLength={600} disabled={soloLectura}
-                            placeholder={conNC ? 'Qué se encontró (pasa a hallazgos)' : 'Observación / evidencia'}
-                            onChange={(e) => observar(p.numero, e.target.value)}
-                            className="field field-sizing-content min-h-9 resize-none py-1.5 text-[13px] md:col-span-3 xl:col-span-1" />
-                </li>
-              )
-            })}
-          </ol>
-        </section>
-      ))}
-
-      {/* Responsables entrevistados */}
-      <section className="card mb-5 p-5">
-        <h2 className="mb-3 text-[14px] font-semibold">Responsables entrevistados</h2>
-        <div className="grid gap-4 sm:grid-cols-3">
-          {ZONAS.map((z) => (
-            <div key={z.clave}>
-              <label className="label" htmlFor={`resp-${z.clave}`}>{z.nombre}</label>
-              <input id={`resp-${z.clave}`} className="field" maxLength={120} disabled={soloLectura} value={hoja.responsables[z.clave] ?? ''}
-                     onChange={(e) => set('responsables', { ...hoja.responsables, [z.clave]: e.target.value })} />
-            </div>
-          ))}
-        </div>
-      </section>
 
       {/* Hallazgos */}
       <section className="card mb-5 overflow-hidden">
@@ -499,7 +526,7 @@ export function Editor({ area, base, inicial, puntos, hoy, locales, negocioFijo,
       {/* Barra fija: avance, guardar y descargar */}
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-card/95 backdrop-blur-md lg:left-[224px]">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-6 lg:px-8">
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 basis-full sm:basis-auto sm:flex-1">
             <div className="flex items-center gap-3">
               <div className="h-1.5 w-28 overflow-hidden rounded-full bg-card-2" aria-hidden>
                 <div className="h-full rounded-full bg-brand-500 transition-[width]" style={{ width: `${c.celdas ? (c.marcadas / c.celdas) * 100 : 0}%` }} />

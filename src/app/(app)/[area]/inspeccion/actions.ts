@@ -20,6 +20,7 @@ const schema = z.object({
   inspector: texto(120),
   respuestas: z.record(z.string().regex(/^\d+$/), z.object({
     cocina: marca, azafate: marca, karaoke: marca, obs: texto(600).optional(),
+    obs_zona: z.object({ cocina: texto(600).optional(), azafate: texto(600).optional(), karaoke: texto(600).optional() }).optional(),
   })),
   responsables: z.object({ cocina: texto(120).optional(), azafate: texto(120).optional(), karaoke: texto(120).optional() }),
   control_mof: z.object(Object.fromEntries(CONTROLES_MOF.map((c) => [c.clave, texto(60).optional()]))),

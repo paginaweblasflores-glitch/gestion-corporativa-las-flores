@@ -1,7 +1,7 @@
 import 'server-only'
 import { cacheado, todas } from '@/lib/cache'
 import { puntosChecklist } from '@/lib/inocuidad-datos'
-import { ESTADOS_HALLAZGO, consolidar, estadoVencimiento, type Hallazgo, type Respuestas } from '@/lib/inocuidad'
+import { ESTADOS_HALLAZGO, consolidar, obsTexto, estadoVencimiento, type Hallazgo, type Respuestas } from '@/lib/inocuidad'
 import { domingoDe, fecha, finDeMes, lunesDe, sumarDias } from '@/lib/utils'
 
 /**
@@ -69,7 +69,7 @@ export async function resumenMes(areaId: string, local: { id: string; nombre: st
   const noConformes = porHoja.flatMap(({ hoja }) => puntos.flatMap((p) => {
     const r = hoja.respuestas?.[p.numero]
     const zonas = (['cocina', 'azafate', 'karaoke'] as const).filter((z) => r?.[z] === 'NC')
-    return zonas.length && p.plan !== 'SEG' ? [{ semana: hoja.semana_inicio, punto: p, zonas, obs: r?.obs ?? '' }] : []
+    return zonas.length && p.plan !== 'SEG' ? [{ semana: hoja.semana_inicio, punto: p, zonas, obs: obsTexto(r, zonas) }] : []
   }))
 
   // --- Hallazgos: saldo final = saldo inicial + nuevos + reabiertos − cerrados

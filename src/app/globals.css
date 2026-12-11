@@ -100,3 +100,6 @@
   .tabla thead { @apply border-b border-line bg-card-2/70; }
   .tabla tbody tr { @apply border-b border-line transition-colors duration-100 last:border-0 hover:bg-card-2/40; }
 }
+
+/* Lo oculto para lectores de pantalla (sr-only) no debe escapar de una tabla con desplazamiento y ensanchar la página */
+.overflow-x-auto { position: relative; }
